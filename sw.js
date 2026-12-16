@@ -1,4 +1,4 @@
-const CACHE = 'vistori-0.22.0-agenda-visual';
+const CACHE = 'vistori-0.22.0-fotos-logo-perguntas';
 // O app é dividido em módulos em src/. Todos entram no precache: sem isso, a
 // primeira abertura offline (antes de o service worker controlar a página)
 // falharia ao importar um módulo que ainda não está no cache.

@@ -607,6 +607,23 @@ body.drawer-open{overflow:hidden}
 .photo-actions a{display:inline-flex;align-items:center;min-height:32px;font-size:.76rem}
 .photo-add{display:inline-flex;align-items:center;min-height:36px;margin-top:8px;color:var(--c-dark);font-weight:600;font-size:.8rem;cursor:pointer}
 .item>input[type=file]{margin-top:4px}
+.check-guide{padding:16px;background:var(--surface);border:1px solid var(--bd);border-radius:10px;margin-bottom:16px}
+.check-guide h3{margin-top:0}
+.check-guide p{font-size:.85rem;line-height:1.55;margin-bottom:0}
+.check-search{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin-bottom:14px}
+.check-navigation{margin-bottom:16px;flex-wrap:wrap}
+.photo-zoom{display:block;width:100%;border:0;padding:0;background:var(--bg);cursor:zoom-in}
+.photo-zoom img{object-fit:contain}
+.photo-zoom:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
+.photo-preview{max-width:min(96vw,1200px);max-height:94vh;padding:16px;border:1px solid var(--bd);border-radius:12px;background:var(--surface);color:var(--text)}
+.photo-preview::backdrop{background:#000b}
+.photo-preview img{display:block;max-width:100%;max-height:75vh;object-fit:contain;margin:12px auto}
+.photo-preview p{overflow-wrap:anywhere}
+.logo-config{grid-column:1/-1}
+.logo-config img{display:block;max-width:100%;width:auto;max-height:110px;margin:12px 0;padding:8px;background:white;border:1px solid var(--bd);border-radius:8px}
+.logo-config p{font-size:.85rem}
+.laudo .foto img{height:auto;aspect-ratio:auto;object-fit:contain}
+.laudo .foto{width:320px;break-inside:avoid}
 /* ---------- piloto visual isolado ---------- */
 .pilot{--pilot-bg:#edf1ef;--pilot-surface:#fff;--pilot-text:#263130;--pilot-muted:#687573;--pilot-line:#d6dfdc;--pilot-accent:#1f6265;--pilot-accent-soft:#e7f1f0;--pilot-warn:#8a5b10;--pilot-warn-bg:#fbf2df;--pilot-danger:#a43a2f;--pilot-danger-bg:#fbecea;background:var(--pilot-bg);color:var(--pilot-text);border-radius:12px;padding:16px;margin:-8px 0 0}
 [data-theme="dark"] .pilot{--pilot-bg:#111a19;--pilot-surface:#182422;--pilot-text:#e6efed;--pilot-muted:#a6b5b2;--pilot-line:#2d3d3b;--pilot-accent:#6cc7c8;--pilot-accent-soft:#1e3737;--pilot-warn:#e4b45f;--pilot-warn-bg:#3a2c14;--pilot-danger:#f09288;--pilot-danger-bg:#3a1c1a}

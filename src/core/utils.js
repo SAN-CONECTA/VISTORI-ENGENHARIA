@@ -13,17 +13,30 @@ export const sha = async s => {
 export const canon = o => Array.isArray(o) ? '[' + o.map(canon).join(',') + ']'
   : (o && typeof o === 'object') ? '{' + Object.keys(o).filter(k => o[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + canon(o[k])).join(',') + '}'
     : JSON.stringify(o);
-export const comprimir = f => new Promise(res => {
+// Mantém a imagem inteira (inclusive carimbos) e limita o data URL para o Firestore.
+export const comprimir = (f, { max = 1920, formato = 'image/jpeg' } = {}) => new Promise((res, rej) => {
+  if (!f?.type?.startsWith('image/')) { rej(new Error('Selecione uma imagem JPG, PNG ou WebP.')); return; }
   const img = new Image();
+  const url = URL.createObjectURL(f);
+  img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('Não foi possível abrir a imagem. Exporte a foto como JPG ou PNG e tente novamente.')); };
   img.onload = () => {
-    const s = Math.min(1, 1024 / Math.max(img.width, img.height));
-    const c = document.createElement('canvas');
-    c.width = Math.round(img.width * s);
-    c.height = Math.round(img.height * s);
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    URL.revokeObjectURL(img.src);
-    res(c.toDataURL('image/jpeg', 0.65));
+    try {
+      let s = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      for (let tentativa = 0; tentativa < 12; tentativa++) {
+        c.width = Math.max(1, Math.round(img.width * s));
+        c.height = Math.max(1, Math.round(img.height * s));
+        const ctx = c.getContext('2d');
+        if (formato === 'image/jpeg') { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); }
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        const src = c.toDataURL(formato, 0.88);
+        if (src.length <= 750000) { res(src); return; }
+        s *= 0.85;
+      }
+      rej(new Error('A imagem é grande demais. Exporte uma cópia menor e tente novamente.'));
+    } catch (err) { rej(err); }
+    finally { URL.revokeObjectURL(url); }
   };
-  img.src = URL.createObjectURL(f);
+  img.src = url;
 });
 export const dataBR = data => data ? new Date(data + 'T12:00:00').toLocaleDateString('pt-BR') : '—';

@@ -18,6 +18,13 @@ Na nuvem, publique o `firestore.rules` atualizado para liberar a coleção `chec
 - A verificação informa os grupos alterados; assinaturas antigas continuam aceitas no formato legado (que não cobria anomalias/documentos).
 - Depois de assinar, fotos/anomalias/documentos comuns ficam imutáveis até reabrir formalmente a vistoria, gerando uma nova versão com histórico. A exceção é o PDF do próprio laudo, que pode ser criado e anexado como artefato pós-assinatura (sem entrar no hash).
 
+## Fotos do Timestamp Camera, logo e perguntas
+
+- Tire a foto no **Timestamp Camera**, com data, hora e localização visíveis na própria imagem, e salve na galeria. Na vistoria, abra **Checklist → item → Anexar fotos da galeria**. É possível selecionar várias imagens. O envio é manual; não há sincronização com o aplicativo nem leitura automática dos dados do carimbo.
+- Toque na miniatura para ampliar e conferir o carimbo. A imagem inteira aparece no laudo, sem recorte. As novas fotos são redimensionadas até 1920 px, com limite de 750 mil caracteres no data URL; não são cópias do arquivo original nem preservam seus metadados EXIF. Fotos antigas mantêm a qualidade com que foram anexadas.
+- Em **Configurações → Logotipo do laudo**, selecione a logo, confira a prévia e clique em **Salvar dados da empresa**. PNG mantém a transparência. **Usar logo padrão** permite restaurar a identidade original após salvar. A logo vale para a impressão e para PDFs gerados a partir de então; PDFs já anexados permanecem como foram gerados.
+- As perguntas têm busca sem distinção de acentos, filtro por categoria/ambiente, filtros de avaliação, **Próximo item pendente**, expansão/recolhimento de categorias e limpeza de filtros. O próximo pendente respeita os filtros ativos. O conteúdo e as respostas do checklist continuam os mesmos.
+
 ## PDF do laudo
 
 Depois de assinar, a tela do laudo mostra **Gerar PDF**, **Baixar PDF** e **Anexar PDF ao laudo**. A impressão do navegador continua disponível.

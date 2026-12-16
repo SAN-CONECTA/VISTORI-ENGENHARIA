@@ -10,6 +10,8 @@ const SHOTS = path.join(ROOT, 'tests', 'screenshots');
 const PORT = 8155;
 const CDP_PORT = 9255;
 const BASE = `http://127.0.0.1:${PORT}/`;
+const VALIDATION_OUTPUT = process.env.VALIDATION_OUTPUT;
+if (VALIDATION_OUTPUT) fs.mkdirSync(VALIDATION_OUTPUT, { recursive: true });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const limpar = () => { try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) {} };
 limpar(); fs.mkdirSync(TMP, { recursive: true }); fs.mkdirSync(SHOTS, { recursive: true });
@@ -244,6 +246,117 @@ try {
     await ev(`document.querySelector('#nv-close').click()`);
     await sleep(150);
     return `${foto1} · ${foto2} · ${foto3} · sem overflow horizontal`;
+  });
+
+  await passo('busca, categoria e próximo pendente facilitam a revisão', async () => {
+    await ir('#/vistoria/v1');
+    await ev(`document.querySelector('[data-aba="checklist"]').click()`);
+    await set('#item-4 select.status-sync', '');
+    await waitFor(`document.querySelector('#save-status').dataset.estado === 'saved'`);
+    await set('#check-search', 'fundacao');
+    await waitFor(`document.querySelectorAll('#tab-checklist .item:not([hidden])').length === 1`);
+    if (!(await ev(`!document.querySelector('#item-0').hidden`))) throw new Error('busca sem acento não encontrou Fundação');
+    await set('#check-category', 'Acabamentos');
+    await waitFor(`!document.querySelector('#check-empty').hidden`);
+    await ev(`document.querySelector('#check-clear').click(); document.querySelector('#check-collapse').click(); document.querySelector('#check-next').click()`);
+    if (!(await ev(`document.activeElement.closest('.item')?.dataset.itemStatus === '' && document.activeElement.closest('details').open`))) throw new Error('próximo pendente não abriu/focou item');
+    await ev(`document.querySelector('#check-expand').click()`);
+    if (!(await ev(`[...document.querySelectorAll('.check-cat')].every(d => d.open)`))) throw new Error('categorias não expandiram');
+    const overflow = await ev(`document.documentElement.scrollWidth > innerWidth + 1`);
+    if (overflow) throw new Error('overflow horizontal nos novos controles');
+    return 'busca sem acentos, combinação de filtros, foco e largura móvel';
+  });
+
+  await passo('foto da galeria mantém carimbo e erro de arquivo permite tentar novamente', async () => {
+    await ev(`(async () => {
+      const c = document.createElement('canvas'); c.width = 1200; c.height = 1800;
+      const ctx = c.getContext('2d'); ctx.fillStyle = '#ddd'; ctx.fillRect(0, 0, 1200, 1800);
+      ctx.fillStyle = '#ff00ff'; ctx.fillRect(0, 1600, 1200, 200);
+      ctx.fillStyle = '#000'; ctx.font = '40px sans-serif'; ctx.fillText('15/12/2026 10:30 | Cuiabá -15.60, -56.10', 30, 1700);
+      const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .95));
+      const dt = new DataTransfer(); dt.items.add(new File([blob], 'timestamp.jpg', { type: 'image/jpeg' }));
+      const input = document.querySelector('#photo-0'); input.files = dt.files; input.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await waitFor(`document.querySelectorAll('#item-0 .photo-thumb').length === 2`);
+    const photo = await ev(`(async () => {
+      const db = await import('/src/core/db/index.js'); const v = await db.get('vistorias', 'v1'); const f = await db.get('fotos', v.itens[0].fotos[1].id);
+      const img = new Image(); img.src = f.src; await img.decode();
+      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0);
+      return { width: img.width, height: img.height, size: f.src.length, pixel: [...ctx.getImageData(20, img.height - 20, 1, 1).data] };
+    })()`);
+    if (photo.width !== 1200 || photo.height !== 1800 || photo.size > 750000 || photo.pixel[0] < 230 || photo.pixel[2] < 230) throw new Error('carimbo/resolução: ' + JSON.stringify(photo));
+    await ev(`document.querySelectorAll('#item-0 [data-view-photo]')[1].click()`);
+    await waitFor(`document.querySelector('#photo-preview').open`);
+    await shot('timestamp-photo-mobile.png', false);
+    await tecla('Escape', 'Escape', 27);
+    await waitFor(`!document.querySelector('#photo-preview').open`);
+    await ev(`(() => { const dt = new DataTransfer(); dt.items.add(new File(['inválida'], 'foto.jpg', { type: 'image/jpeg' })); const input = document.querySelector('#photo-0'); input.files = dt.files; input.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await waitFor(`document.querySelector('#save-status').dataset.estado === 'error' && !document.querySelector('#photo-0').disabled`);
+    if (!(await ev(`document.querySelectorAll('#item-0 .photo-thumb').length === 2`))) throw new Error('arquivo inválido alterou fotos');
+    await ir('#/laudo/v1');
+    const printPhoto = await ev(`getComputedStyle(document.querySelector('.laudo .foto img')).objectFit`);
+    if (printPhoto !== 'contain') throw new Error('laudo recorta fotos');
+    return 'foto vertical 1200×1800 completa, carimbo inferior preservado, ampliação e recuperação de erro';
+  });
+
+  await passo('lote inválido não deixa fotos parciais e novo envio persiste ao recarregar', async () => {
+    await ir('#/vistoria/v1');
+    await ev(`document.querySelector('[data-aba="checklist"]').click()`);
+    const antes = await ev(`(async () => { const db = await import('/src/core/db/index.js'); return (await db.all('fotos')).length; })()`);
+    const anexar = async invalida => ev(`(async () => {
+      const db = await import('/src/core/db/index.js'); const v = await db.get('vistorias', 'v1');
+      const foto = await db.get('fotos', v.itens[0].fotos[1].id); const blob = await (await fetch(foto.src)).blob();
+      const dt = new DataTransfer(); dt.items.add(new File([blob], 'timestamp-valida.jpg', { type: 'image/jpeg' }));
+      if (${invalida}) dt.items.add(new File(['inválida'], 'quebrada.jpg', { type: 'image/jpeg' }));
+      const input = document.querySelector('#photo-0'); input.files = dt.files; input.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await anexar(true);
+    await waitFor(`document.querySelector('#save-status').dataset.estado === 'error' && !document.querySelector('#photo-0').disabled`);
+    const depois = await ev(`(async () => { const db = await import('/src/core/db/index.js'); return (await db.all('fotos')).length; })()`);
+    if (antes !== depois) throw new Error('lote inválido deixou registros parciais');
+    await anexar(false);
+    await waitFor(`document.querySelectorAll('#item-0 .photo-thumb').length === 3`);
+    await set('#leg-0-2', 'Carimbo conferido após novo envio');
+    await waitFor(`document.querySelector('#save-status').dataset.estado === 'saved'`);
+    await send('Page.reload');
+    await waitFor(`document.querySelectorAll('#item-0 .photo-thumb').length === 3 && document.querySelector('#leg-0-2').value === 'Carimbo conferido após novo envio'`);
+    return 'lote rejeitado sem gravação parcial, novo envio e legenda persistem após recarga';
+  });
+
+  await passo('logo PNG preserva transparência e aparece no laudo impresso', async () => {
+    await ir('#/configuracoes');
+    await ev(`(async () => {
+      const c = document.createElement('canvas'); c.width = 200; c.height = 80; const ctx = c.getContext('2d'); ctx.fillStyle = '#256e71'; ctx.fillRect(40, 20, 120, 40);
+      const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+      const dt = new DataTransfer(); dt.items.add(new File([blob], 'logo.png', { type: 'image/png' }));
+      const input = document.querySelector('#cfg-logo'); input.files = dt.files; input.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await waitFor(`document.querySelector('#cfg-logo-status').textContent.includes('Prévia atualizada')`);
+    await ev(`document.querySelector('#cfg-emp').requestSubmit()`);
+    await waitFor(`document.querySelector('#cfg-logo-status').textContent.includes('personalizado ativo')`);
+    const alpha = await ev(`(async () => { const db = await import('/src/core/db/index.js'); const e = await db.get('config', 'empresa'); const img = new Image(); img.src = e.logo; await img.decode(); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0); return ctx.getImageData(0, 0, 1, 1).data[3]; })()`);
+    if (alpha !== 0) throw new Error('logo perdeu transparência');
+    await ir('#/laudo/v1');
+    if (!(await ev(`(async () => { const db = await import('/src/core/db/index.js'); return document.querySelector('.laudo-logo').src === (await db.get('config', 'empresa')).logo; })()`))) throw new Error('laudo não usa logo cadastrada');
+    await ev(`Promise.all([...document.querySelectorAll('.laudo img')].map(img => img.decode().catch(() => {}))).then(() => true)`);
+    await send('Emulation.setEmulatedMedia', { media: 'print' });
+    if (!(await ev(`document.querySelector('.laudo-logo').getBoundingClientRect().height > 0`))) throw new Error('logo oculta na impressão');
+    if (VALIDATION_OUTPUT) {
+      const impresso = await send('Page.printToPDF', { printBackground: true, paperWidth: 8.27, paperHeight: 11.69 });
+      fs.writeFileSync(path.join(VALIDATION_OUTPUT, 'laudo-impressao.pdf'), Buffer.from(impresso.data, 'base64'));
+      const pdf = await ev(`(async () => {
+        const db = await import('/src/core/db/index.js'); const { gerarPdfLaudo } = await import('/src/core/pdf.js');
+        const v = await db.get('vistorias', 'v1'); const obra = await db.get('obras', v.obraId);
+        const r = await gerarPdfLaudo({ v, obra, cliente: await db.get('clientes', obra.clienteId), empresa: await db.get('config', 'empresa'), anomalias: await db.all('anomalias') });
+        const dados = await new Promise(resolve => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.readAsDataURL(r.blob); });
+        return { dados, paginas: r.paginas };
+      })()`);
+      fs.writeFileSync(path.join(VALIDATION_OUTPUT, 'laudo-gerado.pdf'), Buffer.from(pdf.dados.split(',')[1], 'base64'));
+    }
+    await send('Emulation.setEmulatedMedia', { media: '' });
+    await ir('#/configuracoes'); await ev(`document.querySelector('#cfg-logo-reset').click(); document.querySelector('#cfg-emp').requestSubmit()`);
+    await waitFor(`document.querySelector('#cfg-logo-status').textContent.includes('logotipo padrão')`);
+    return 'prévia, gravação, transparência, impressão e restauração';
   });
 
   check('sem exceções JavaScript', erros.length === 0, erros.join(' | '));

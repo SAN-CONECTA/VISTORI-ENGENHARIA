@@ -3,6 +3,12 @@
 Versionamento: `MAIOR.MENOR.CORREÇÃO`. A versão `1.0.0` só sai quando um vistoriador real
 fechar um laudo de ponta a ponta no sistema.
 
+## Em desenvolvimento — Fotos, logo e organização das perguntas
+- Fluxo explícito para anexar fotos da galeria feitas no Timestamp Camera, ampliação por toque e mensagens para imagens inválidas; lote validado antes de gravar.
+- Fotos completas no laudo impresso, sem recortar carimbos; maior resolução e qualidade nas novas imagens e no PDF, respeitando o limite de armazenamento por foto.
+- Prévia da logo, preservação da transparência PNG e restauração da logo padrão em Configurações; cache do PDF renovado quando os dados da empresa mudam.
+- Busca de perguntas, filtro por categoria/ambiente, próximo pendente e expansão/recolhimento das categorias, sem alterar conteúdo do checklist.
+
 ## 0.22.0 — Piloto de inspeção, evidências e revisão
 - Nova rota local **`#/piloto`** com bancada de inspeção isolada e dados fictícios em memória; nenhum acesso de leitura/escrita às vistorias reais, nenhuma criação automática de anomalia e nenhuma assinatura
 - Cabeçalho compacto com imóvel, cliente, status de demonstração, progresso real e atalhos para **Dados gerais**, **Documentos**, **Laudo** e **Revisão final**; link **Piloto visual** no detalhe atual e **Tela atual** no piloto

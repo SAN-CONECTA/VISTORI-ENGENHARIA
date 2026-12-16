@@ -60,7 +60,7 @@ async function carregarImagem(src, max = 800, formato = 'image/jpeg') {
     const cx = cv.getContext('2d');
     if (formato === 'image/jpeg') { cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h); }
     cx.drawImage(img, 0, 0, w, h);
-    return { src: cv.toDataURL(formato, formato === 'image/jpeg' ? 0.68 : undefined), w, h, tipo: formato === 'image/png' ? 'PNG' : 'JPEG' };
+    return { src: cv.toDataURL(formato, formato === 'image/jpeg' ? 0.88 : undefined), w, h, tipo: formato === 'image/png' ? 'PNG' : 'JPEG' };
   } catch (e) {
     return null;
   }
@@ -216,9 +216,9 @@ export async function gerarPdfLaudo(ctx) {
     subtitulo(`${numeros[i] || i + 1}. ${it.desc || 'Item'}`);
     texto(`Categoria: ${it.cat || '—'}${it.obs ? ' · ' + it.obs : ''}`, { size: 8.2, color: COR.muted });
     for (const f of (it.fotos || [])) {
-      const img = await carregarImagem(f.src || fotos[f.id], 700, 'image/jpeg');
+      const img = await carregarImagem(f.src || fotos[f.id], 1600, 'image/jpeg');
       if (!img) continue;
-      await desenharImagem(img, 72, it.desc || 'Registro fotográfico');
+      await desenharImagem(img, 110, `${it.desc || 'Registro fotográfico'}${f.legenda ? ' — ' + f.legenda : ''}`);
       fotosJaIncluidas.add(f.id || f.src || '');
     }
   }
@@ -234,8 +234,8 @@ export async function gerarPdfLaudo(ctx) {
     if (a.responsavel) texto(`Responsável: ${a.responsavel}`, { size: 8.2 });
     if (a.descricao) texto(a.descricao, { size: 8.5 });
     if (a.foto) {
-      const img = await carregarImagem(a.foto, 700, 'image/jpeg');
-      await desenharImagem(img, 72, a.titulo || 'Registro da anomalia');
+      const img = await carregarImagem(a.foto, 1600, 'image/jpeg');
+      await desenharImagem(img, 110, a.titulo || 'Registro da anomalia');
     }
   }
 
@@ -245,10 +245,10 @@ export async function gerarPdfLaudo(ctx) {
     const it = itens[i];
     for (const f of (it.fotos || [])) {
       if (fotosJaIncluidas.has(f.id || f.src || '')) continue;
-      const img = await carregarImagem(f.src || fotos[f.id], 700, 'image/jpeg');
+      const img = await carregarImagem(f.src || fotos[f.id], 1600, 'image/jpeg');
       if (!img) continue;
       fotosQtd++;
-      await desenharImagem(img, 72, `${numeros[i] || i + 1}. ${it.desc || 'Item'}${f.legenda ? ' — ' + f.legenda : ''}`);
+      await desenharImagem(img, 110, `${numeros[i] || i + 1}. ${it.desc || 'Item'}${f.legenda ? ' — ' + f.legenda : ''}`);
     }
   }
   if (!fotosQtd) texto(fotosJaIncluidas.size ? 'As fotos das não conformidades estão no bloco anterior.' : 'Nenhuma foto registrada.');

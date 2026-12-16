@@ -50,16 +50,33 @@ app.addEventListener('change', async e => {
     if (t.dataset.f === 'status') t.closest('.item')?.classList.toggle('reprovado', t.value === 'N');
     await salvarComStatus(() => put('vistorias', curV));
   } else if (t.dataset.photo !== undefined) {
-    const it = curV.itens[+t.dataset.photo];
+    const v = curV;
+    const it = v.itens[+t.dataset.photo];
+    const arquivos = [...t.files];
+    if (!arquivos.length) return;
+    t.disabled = true;
     const ok = await salvarComStatus(async () => {
-      for (const f of t.files) {
-        const id = uid();
-        await put('fotos', { id, vistoriaId: curV.id, src: await comprimir(f) });
-        it.fotos.push({ id, legenda: '' });
+      // Valida todas as imagens antes de gravar para não anexar só parte do lote.
+      const fotos = [];
+      for (const f of arquivos) fotos.push({ id: uid(), vistoriaId: v.id, src: await comprimir(f) });
+      const atual = await get('vistorias', v.id);
+      if (v.status === 'assinada' || atual?.status === 'assinada') throw new Error('Reabra a vistoria para anexar fotos.');
+      if (!atual) throw new Error('Vistoria não encontrada.');
+      const gravadas = [];
+      const anteriores = [...it.fotos];
+      try {
+        for (const foto of fotos) { await put('fotos', foto); gravadas.push(foto.id); }
+        it.fotos.push(...fotos.map(f => ({ id: f.id, legenda: '' })));
+        await put('vistorias', v);
+      } catch (err) {
+        it.fotos = anteriores;
+        await Promise.allSettled(gravadas.map(id => del('fotos', id)));
+        throw err;
       }
-      await put('vistorias', curV);
     });
-    if (ok) { const y = scrollY; await vistoria(curV.id); scrollTo(0, y); }
+    t.disabled = false; t.value = '';
+    if (!ok) alert('Não foi possível anexar as fotos. ' + (document.querySelector('#save-status')?.title || 'Tente novamente.'));
+    if (ok && location.hash === `#/vistoria/${v.id}`) { const y = scrollY; await vistoria(v.id); scrollTo(0, y); }
   }
 });
 
