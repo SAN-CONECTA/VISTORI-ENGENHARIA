@@ -92,7 +92,7 @@ export async function vistoria(id) {
     const label = statusLabel(rot, atual);
     const anoms = anomDoItem[i] || [];
     const disabled = locked ? 'disabled' : '';
-    const fotos = (it.fotos || []).map((f, j) => `<figure class="foto photo-thumb"><img src="${f.src || fm[f.id] || ''}" alt="Foto ${num} do item"><figcaption><label class="sr-only" for="leg-${i}-${j}">Legenda da foto</label><input id="leg-${i}-${j}" data-i="${i}" data-j="${j}" data-f="legenda" placeholder="Legenda" value="${esc(f.legenda)}" ${disabled}><div class="photo-actions">${locked ? '' : `<a href="#" data-rm="${i}:${j}">Remover</a><a href="#" data-marcar="${i}:${j}">Marcar</a>`}</div></figcaption></figure>`).join('');
+    const fotos = (it.fotos || []).map((f, j) => `<figure class="foto photo-thumb"><button type="button" class="photo-zoom" data-view-photo aria-label="Ampliar foto ${j + 1} de ${esc(it.desc)}"><img src="${f.src || fm[f.id] || ''}" alt="Foto ${j + 1} de ${esc(it.desc)}"></button><figcaption><label class="sr-only" for="leg-${i}-${j}">Legenda da foto</label><input id="leg-${i}-${j}" data-i="${i}" data-j="${j}" data-f="legenda" placeholder="Legenda" value="${esc(f.legenda)}" ${disabled}><div class="photo-actions">${locked ? '' : `<a href="#" data-rm="${i}:${j}">Remover</a><a href="#" data-marcar="${i}:${j}">Marcar</a>`}</div></figcaption></figure>`).join('');
     return `<article class="item ${atual === 'N' ? 'reprovado' : ''}" id="item-${i}" data-item-status="${esc(atual)}" data-item-cat="${esc(it.cat)}">
       <div class="item-head"><h4><span class="item-num">${num}.</span> ${esc(it.desc)}</h4><span class="item-status ${statusTone(atual)}" data-item-status-label>${esc(label)}</span></div>
       <div class="status-options" role="radiogroup" aria-label="Avaliação de ${esc(it.desc)}">${statusOpcoes.map(o => `<label class="status-option ${o.tone}"><input type="radio" name="st-${i}" value="${o.k}" data-i="${i}" data-f="status" ${atual === o.k ? 'checked' : ''} ${disabled}><span><b aria-hidden="true">${o.icon}</b>${esc(o.label)}</span></label>`).join('')}</div>
@@ -100,7 +100,7 @@ export async function vistoria(id) {
       <label for="item-obs-${i}">Observações do item</label><textarea id="item-obs-${i}" data-i="${i}" data-f="obs" placeholder="Observações / descrição da anomalia" ${disabled}>${esc(it.obs)}</textarea>
       ${anoms.length ? `<div class="item-anoms">${anoms.map(a => `<span class="item-anom">${esc(a.titulo)} <small>${esc(a.gravidade || '')} · ${esc(a.status || '')}</small></span>`).join('')}</div>` : ''}
       <div class="fotos photo-grid">${fotos}</div>
-      <label class="photo-add" for="photo-${i}">+ Foto</label><input id="photo-${i}" type="file" accept="image/*" multiple data-photo="${i}" ${disabled}>
+      ${locked ? '' : `<label class="photo-add" for="photo-${i}">Anexar fotos da galeria</label><input id="photo-${i}" type="file" accept="image/*" multiple data-photo="${i}" aria-describedby="timestamp-help">`}
       ${locked ? '' : `<div class="item-links"><a href="#" data-anom-item="${i}">+ Registrar anomalia ${atual === 'N' ? 'desta não conformidade' : 'deste item'}</a></div>`}
     </article>`;
   };
@@ -160,14 +160,17 @@ export async function vistoria(id) {
     </div></div>` : ''}
   </fieldset>`;
 
-  const checklistPainel = `<div class="check-toolbar">
+  const checklistPainel = `<div class="check-guide"><h3>Perguntas da vistoria</h3><p>Escolha a categoria, avalie cada item e acrescente observações e fotos quando necessário.</p><p id="timestamp-help"><b>Fotos com data e localização:</b> tire as fotos no Timestamp Camera com o carimbo visível, salve na galeria e use <b>Anexar fotos da galeria</b> no item correspondente. Toque na foto anexada para conferir os dados.</p></div>
+    <div class="check-search"><div><label for="check-search">Buscar pergunta</label><input type="search" id="check-search" placeholder="Digite uma pergunta ou observação"></div><div><label for="check-category">Categoria / ambiente</label><select id="check-category"><option value="">Todas as categorias</option>${grupos.map(g => `<option value="${esc(g.cat)}">${esc(g.cat)}</option>`).join('')}</select></div></div>
+    <div class="check-toolbar">
       <div class="check-filters" role="group" aria-label="Filtrar itens do checklist">
         <button type="button" class="filter-chip is-active" data-check-filter="all" aria-pressed="true">Todos <span class="chip-count" data-filter-count="all">${stats.total}</span></button>
         <button type="button" class="filter-chip" data-check-filter="pending" aria-pressed="false">Pendentes <span class="chip-count" data-filter-count="pending">${stats.pend}</span></button>
         <button type="button" class="filter-chip" data-check-filter="n" aria-pressed="false">Não conformes <span class="chip-count" data-filter-count="n">${stats.n}</span></button>
       </div>
-      <span id="check-visible" class="check-visible">${stats.total} item(ns)</span>
+      <span id="check-visible" class="check-visible" role="status">${stats.total} item(ns)</span>
     </div>
+    <div class="row check-navigation"><button type="button" class="btn ghost" id="check-next">Próximo item pendente</button><button type="button" class="link-button" id="check-expand">Expandir categorias</button><button type="button" class="link-button" id="check-collapse">Recolher categorias</button><button type="button" class="link-button" id="check-clear">Limpar filtros</button></div>
     <div class="check-list">${checklistHtml || '<div class="empty-state"><p>Checklist vazio. Edite o modelo ou use o checklist genérico.</p></div>'}</div>
     <p id="check-empty" class="empty-state compact" hidden>Nenhum item corresponde a este filtro.</p>`;
 
@@ -210,6 +213,17 @@ export async function vistoria(id) {
     ${locked ? `<div class="sign-locked"><b>Laudo assinado.</b> ${v.assinatura?.ts ? `Assinado em ${fmt(v.assinatura.ts)}.` : ''} O conteúdo está protegido; use a tela do laudo para PDF e verificação de integridade.</div>` : `${resumoLaudo}<div class="sign-card"><h3>Finalizar e assinar</h3><label>Nome do responsável</label><input id="signNome" value="${esc(v.vistoriador)}"><label>Assinatura</label><canvas id="sig" width="840" height="300"></canvas><div class="row"><button type="button" class="btn ghost" id="clr">Limpar</button><button type="button" class="btn" id="sign">Assinar e gerar laudo</button></div></div>`}`;
 
   app.innerHTML += painel('dados', dadosPainel) + painel('checklist', checklistPainel) + painel('anomalias', anomaliasPainel) + painel('documentos', documentosPainel) + painel('laudo', laudoPainel);
+  app.innerHTML += `<dialog id="photo-preview" class="photo-preview" aria-label="Foto ampliada"><button type="button" class="btn ghost" id="photo-preview-close">Fechar foto</button><img alt=""><p></p></dialog>`;
+  const preview = $('#photo-preview');
+  $('#photo-preview-close').onclick = () => preview.close();
+  preview.addEventListener('click', e => { if (e.target === preview) preview.close(); });
+  document.querySelectorAll('[data-view-photo]').forEach(btn => btn.onclick = () => {
+    const img = btn.querySelector('img');
+    preview.querySelector('img').src = img.src;
+    preview.querySelector('img').alt = img.alt;
+    preview.querySelector('p').textContent = btn.closest('figure').querySelector('input')?.value || img.alt;
+    preview.showModal();
+  });
 
   const tabsBtns = [...document.querySelectorAll('.vistoria-tabs [role="tab"]')];
   const ativarAba = (id, focar = false) => {
@@ -243,6 +257,8 @@ export async function vistoria(id) {
 
   const checkPanel = $('#tab-checklist');
   let filtroCheck = 'all';
+  let ultimoPendente = -1;
+  const normalizarBusca = texto => String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const statsAtuais = () => calcularStats(v.itens || []);
   const atualizarProgresso = () => {
     const s = statsAtuais();
@@ -270,17 +286,22 @@ export async function vistoria(id) {
     const items = [...(checkPanel?.querySelectorAll('.item') || [])];
     items.forEach(item => {
       const st = item.dataset.itemStatus || '';
-      const mostrar = filtroCheck === 'all' || (filtroCheck === 'pending' && !st) || (filtroCheck === 'n' && st === 'N');
+      const it = v.itens[Number(item.id.replace('item-', ''))];
+      const categoria = $('#check-category').value;
+      const busca = normalizarBusca($('#check-search').value.trim());
+      const mostrar = (filtroCheck === 'all' || (filtroCheck === 'pending' && !st) || (filtroCheck === 'n' && st === 'N'))
+        && (!categoria || it.cat === categoria) && normalizarBusca(`${it.desc} ${it.obs} ${it.cat}`).includes(busca);
       item.hidden = !mostrar;
     });
     checkPanel?.querySelectorAll('.check-cat').forEach(det => {
       const visivel = [...det.querySelectorAll('.item')].some(i => !i.hidden);
       det.hidden = !visivel;
-      if (filtroCheck !== 'all' && visivel) det.open = true;
+      if ((filtroCheck !== 'all' || $('#check-search').value || $('#check-category').value) && visivel) det.open = true;
     });
     const visiveis = items.filter(i => !i.hidden).length;
     const visible = $('#check-visible'); if (visible) visible.textContent = `${visiveis} de ${items.length} item(ns)`;
     const vazio = $('#check-empty'); if (vazio) vazio.hidden = visiveis > 0 || items.length === 0;
+    $('#check-next').disabled = !items.some(i => !i.hidden && !i.dataset.itemStatus);
     document.querySelectorAll('[data-check-filter]').forEach(b => {
       const ativa = b.dataset.checkFilter === filtroCheck;
       b.classList.toggle('is-active', ativa);
@@ -308,6 +329,21 @@ export async function vistoria(id) {
     if (e.target.matches('[data-i][data-f="status"]')) atualizarItem(e.target, e.target.value);
   });
   document.querySelectorAll('[data-check-filter]').forEach(btn => btn.addEventListener('click', () => { filtroCheck = btn.dataset.checkFilter; aplicarFiltro(); }));
+  $('#check-search').addEventListener('input', aplicarFiltro);
+  $('#check-category').addEventListener('change', aplicarFiltro);
+  $('#check-clear').onclick = () => { filtroCheck = 'all'; $('#check-search').value = ''; $('#check-category').value = ''; aplicarFiltro(); };
+  $('#check-expand').onclick = () => checkPanel.querySelectorAll('.check-cat:not([hidden])').forEach(d => { d.open = true; });
+  $('#check-collapse').onclick = () => checkPanel.querySelectorAll('.check-cat').forEach(d => { d.open = false; });
+  $('#check-next').onclick = () => {
+    const pendentes = [...checkPanel.querySelectorAll('.item')].filter(i => !i.hidden && !i.dataset.itemStatus);
+    const item = pendentes.find(i => Number(i.id.replace('item-', '')) > ultimoPendente) || pendentes[0];
+    if (!item) return;
+    ultimoPendente = Number(item.id.replace('item-', ''));
+    item.closest('details').open = true;
+    item.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const foco = item.querySelector('input[type="radio"]:checked:not(:disabled)') || item.querySelector('h4');
+    foco.setAttribute('tabindex', '0'); foco.focus({ preventScroll: true });
+  };
   atualizarProgresso();
   aplicarFiltro();
 

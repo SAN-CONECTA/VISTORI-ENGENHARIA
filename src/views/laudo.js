@@ -18,6 +18,7 @@ export async function laudo(id) {
   const [obra, fm] = await Promise.all([get('obras', v.obraId), fotosMap(v)]);
   const cli = obra ? await get('clientes', obra.clienteId) : null;
   const emp = (await get('config', 'empresa')) || {};
+  const identidadeEmpresa = JSON.stringify(emp);
   const itens = v.itens || [];
   const versoes = (await all('versoes')).filter(x => x.vistoriaId === v.id).sort((a, b) => (a.reabertoEm || '').localeCompare(b.reabertoEm || ''));
   const nc = itens.filter(i => i.status === 'N');
@@ -54,7 +55,7 @@ export async function laudo(id) {
   const assinada = v.status === 'assinada' && !!v.assinatura;
   const cienciaAtual = v.cienciaCliente?.em || '';
   const pdfAnexado = assinada && docs.some(d => d.pdfAssinatura === true && d.tipo === 'Laudo técnico' && d.hashLaudo === v.assinatura.hash && (d.cienciaEm || '') === cienciaAtual);
-  if (pdfCache && (pdfCache.vistoriaId !== v.id || pdfCache.hash !== v.assinatura?.hash || pdfCache.ciencia !== cienciaAtual)) {
+  if (pdfCache && (pdfCache.vistoriaId !== v.id || pdfCache.hash !== v.assinatura?.hash || pdfCache.ciencia !== cienciaAtual || pdfCache.empresa !== identidadeEmpresa)) {
     try { URL.revokeObjectURL(pdfCache.url); } catch (e) {}
     pdfCache = null;
   }
@@ -64,7 +65,7 @@ export async function laudo(id) {
   app.innerHTML = `<div class="noprint row"><button class="btn" onclick="print()">Imprimir / Salvar PDF</button>${assinada ? `<button class="btn" id="pdf-gerar">Gerar PDF</button><button class="btn ghost" id="pdf-baixar">Baixar PDF</button><button class="btn ghost" id="pdf-anexar" ${pdfAnexado ? 'disabled' : ''}>${pdfAnexado ? 'PDF anexado' : 'Anexar PDF ao laudo'}</button>` : ''}<a class="btn ghost" href="#/vistoria/${v.id}">Voltar à vistoria</a>${v.assinatura ? `<button class="btn ghost" id="verif" data-id="${v.id}">Verificar integridade</button>` : ''}${assinada ? `<span id="pdf-status" class="pdf-status">${pdfStatusInicial}</span>` : ''}</div>
   ${!v.cienciaCliente ? `<div class="card noprint"><h3>Ciência do cliente</h3><p>Registre a ciência do cliente sobre este laudo.</p><div class="row"><input id="ciencia-nome" placeholder="Nome de quem tomou ciência"><button type="button" class="btn" id="ciencia-btn">Registrar ciência</button></div></div>` : ''}
   <div class="card laudo">
-    <img class="laudo-logo" src="${emp.logo || 'logo.png'}" alt="${esc(emp.razao || 'VISTORI ENGENHARIA')}">
+    <img class="laudo-logo" src="${esc(emp.logo || 'logo.png')}" alt="${esc(emp.razao || 'VISTORI ENGENHARIA')}">
     <p class="doc-empresa">${esc(emp.razao || 'VISTORI ENGENHARIA')}${emp.cnpj ? ' · CNPJ ' + esc(emp.cnpj) : ''}${emp.cidade ? ' · ' + esc(emp.cidade) : ''}${emp.uf ? '/' + esc(emp.uf) : ''}</p>
     <h1>Laudo Técnico — ${esc(v.tipo)}</h1>
     <p class="laudo-num">${v.numeroLaudo ? 'Nº ' + esc(v.numeroLaudo) : 'Nº ainda não atribuído'}${v.versao ? ' · Versão ' + esc(v.versao) : ''}</p>
@@ -114,7 +115,7 @@ export async function laudo(id) {
     setStatusPdf('Gerando PDF...');
     const r = await gerarPdfLaudo(pdfCtx);
     if (pdfCache?.url) { try { URL.revokeObjectURL(pdfCache.url); } catch (e) {} }
-    pdfCache = { vistoriaId: v.id, hash: v.assinatura.hash, ciencia: cienciaAtual, ...r, url: URL.createObjectURL(r.blob) };
+    pdfCache = { vistoriaId: v.id, hash: v.assinatura.hash, ciencia: cienciaAtual, empresa: identidadeEmpresa, ...r, url: URL.createObjectURL(r.blob) };
     setStatusPdf(`PDF gerado (${r.paginas} pág., ${Math.round(r.blob.size / 1024)} KB).`);
     return pdfCache;
   };

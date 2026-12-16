@@ -24,7 +24,7 @@ export async function configuracoes() {
     ${fieldHtml({ k: 'site', l: 'Site' }, e.site || '')}
     ${fieldHtml({ k: 'retencao', l: 'Retenção de dados (anos)', type: 'number' }, e.retencao || 10)}
     <h3 style="grid-column:1/-1">Identidade dos documentos</h3>
-    <div><label>Logotipo</label><input type="file" id="cfg-logo" accept="image/*"><small>${e.logo ? 'Logotipo personalizado ativo.' : 'Usando o logotipo padrão.'}</small></div>
+    <div class="logo-config"><label for="cfg-logo">Logotipo do laudo</label><img id="cfg-logo-preview" src="${esc(logoData || 'logo.png')}" alt="Prévia do logotipo no laudo"><input type="file" id="cfg-logo" accept="image/png,image/jpeg,image/webp"><small id="cfg-logo-status" role="status">${e.logo ? 'Logotipo personalizado ativo.' : 'Usando o logotipo padrão.'}</small><p>Esta logo aparece no laudo impresso e no PDF. Use PNG para preservar o fundo transparente.</p><button type="button" class="btn ghost" id="cfg-logo-reset">Usar logo padrão</button></div>
     ${fieldHtml({ k: 'cor1', l: 'Cor primária (destaques)', type: 'color' }, e.cor1 || '#256e71')}
     ${fieldHtml({ k: 'cor2', l: 'Cor secundária (destaques)', type: 'color' }, e.cor2 || '#b78c47')}
     <div class="row" style="grid-column:1/-1"><button class="btn">Salvar dados da empresa</button></div>
@@ -38,12 +38,25 @@ export async function configuracoes() {
     <div class="row" style="grid-column:1/-1"><button class="btn">Salvar numeração</button></div>
   </form>`;
   const logo = $('#cfg-logo');
-  if (logo) logo.onchange = async ev => { const f = ev.target.files[0]; if (f) { logoData = await comprimir(f); alert('Logotipo carregado. Clique em "Salvar dados da empresa" para aplicar.'); } };
+  const logoStatus = $('#cfg-logo-status');
+  const atualizarLogo = () => { $('#cfg-logo-preview').src = logoData || 'logo.png'; logoStatus.textContent = 'Prévia atualizada. Salve os dados da empresa para aplicar ao laudo.'; };
+  $('#cfg-logo-reset').onclick = () => { logoData = ''; logo.value = ''; atualizarLogo(); };
+  if (logo) logo.onchange = async ev => {
+    const f = ev.target.files[0]; if (!f) return;
+    const salvar = $('#cfg-emp button:not([type="button"])');
+    salvar.disabled = true; logo.disabled = true; $('#cfg-logo-reset').disabled = true;
+    logoStatus.textContent = 'Carregando logotipo…';
+    try { logoData = await comprimir(f, { max: 1200, formato: 'image/png' }); atualizarLogo(); }
+    catch (err) { logoStatus.textContent = err.message; logo.value = ''; }
+    finally { salvar.disabled = false; logo.disabled = false; $('#cfg-logo-reset').disabled = false; }
+  };
   const fe = $('#cfg-emp');
   if (fe) fe.onsubmit = async ev => {
     ev.preventDefault();
     const d = Object.fromEntries(new FormData(fe));
-    await put('config', { id: 'empresa', ...d, logo: logoData, retencao: Number(d.retencao) || 10 });
+    if (logo.disabled) return;
+    try { await put('config', { id: 'empresa', ...d, logo: logoData, retencao: Number(d.retencao) || 10 }); }
+    catch (err) { logoStatus.textContent = 'Não foi possível salvar: ' + err.message; return; }
     alert('Dados da empresa salvos.');
     refresh();
   };
